@@ -1,0 +1,34 @@
+import express from 'express';
+import { body } from 'express-validator';
+import {
+  getExpenses,
+  createExpense,
+  updateExpense,
+  deleteExpense,
+  getStats,
+} from '../controllers/expenseController.js';
+import { CATEGORIES, PAYMENT_METHODS } from '../models/Expense.js';
+import protect from '../middleware/authMiddleware.js';
+import asyncHandler from '../utils/asyncHandler.js';
+
+const router = express.Router();
+
+const expenseValidation = [
+  body('amount').isFloat({ min: 0 }).withMessage('Valid amount required'),
+  body('category').isIn(CATEGORIES).withMessage('Invalid category'),
+  body('date').isISO8601().withMessage('Valid date required'),
+  body('paymentMethod')
+    .optional()
+    .isIn(PAYMENT_METHODS)
+    .withMessage('Invalid payment method'),
+];
+
+router.use(protect);
+
+router.get('/stats', asyncHandler(getStats));
+router.get('/', asyncHandler(getExpenses));
+router.post('/', expenseValidation, asyncHandler(createExpense));
+router.put('/:id', expenseValidation, asyncHandler(updateExpense));
+router.delete('/:id', asyncHandler(deleteExpense));
+
+export default router;

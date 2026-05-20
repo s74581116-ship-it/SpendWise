@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import GlassCard from '../components/ui/GlassCard';
+import { getBudget, setBudget } from '../services/budgetService';
+import { formatCurrency } from '../utils/formatCurrency';
+
+const Budget = () => {
+  const [budget, setBudgetData] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const load = async () => {
+    try {
+      const data = await getBudget();
+      setBudgetData(data);
+      setAmount(data.amount ? String(data.amount) : '');
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setMessage('');
+    try {
+      await setBudget(Number(amount));
+      await load();
+      setMessage('Budget saved!');
+    } catch {
+      setMessage('Failed to save budget');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <p className="py-20 text-center text-zinc-500">Loading...</p>;
+  }
+
+  const percent = budget?.percentUsed || 0;
+  const barColor =
+    percent >= 100 ? 'bg-rose-500' : percent >= 80 ? 'bg-amber-500' : 'bg-emerald-500';
+
+  return (
+    <div className="mx-auto max-w-lg space-y-6">
+      <GlassCard>
+        <h3 className="mb-2 text-lg font-semibold">Monthly Budget</h3>
+        <p className="mb-6 text-sm text-zinc-500">
+          Set how much you plan to spend this month (hostel, food, travel, etc.)
+        </p>
+
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs text-zinc-400">Budget amount (₹)</label>
+            <input
+              type="number"
+              min="0"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="input-field text-xl"
+              placeholder="e.g. 15000"
+              required
+            />
+          </div>
+          <button type="submit" disabled={saving} className="btn-primary w-full">
+            {saving ? 'Saving...' : 'Save Budget'}
+          </button>
+        </form>
+        {message && <p className="mt-3 text-sm text-emerald-400">{message}</p>}
+      </GlassCard>
+
+      {budget?.amount > 0 && (
+        <GlassCard>
+          <div className="mb-4 flex justify-between text-sm">
+            <span className="text-zinc-400">Spent</span>
+            <span className="font-semibold">{formatCurrency(budget.spent)}</span>
+          </div>
+          <div className="mb-2 h-4 overflow-hidden rounded-full bg-zinc-800">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+              style={{ width: `${Math.min(percent, 100)}%` }}
+            />
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className={percent >= 80 ? 'text-amber-400' : 'text-zinc-400'}>
+              {percent}% used
+            </span>
+            <span className="text-emerald-400">
+              Left: {formatCurrency(Math.max(budget.remaining, 0))}
+            </span>
+          </div>
+          {percent >= 80 && (
+            <p className="mt-4 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-300">
+              {percent >= 100
+                ? 'Budget exceeded! Try to reduce non-essential spending.'
+                : 'You are close to your monthly budget limit.'}
+            </p>
+          )}
+        </GlassCard>
+      )}
+    </div>
+  );
+};
+
+export default Budget;
